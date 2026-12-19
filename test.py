@@ -5,12 +5,12 @@ Created on Sun Jan 31 17:16:16 2021
 @author: Panagiotis Antivasis
 """
 
-from eaqhm.functions import eaQHMAnalysisAndSynthesis
+from services.eaqhm.functions import eaQHMAnalysisAndSynthesis
 from numpy import arange, float32
 from scipy.io.wavfile import write
 from matplotlib.pyplot import plot, show, xlabel, ylabel, title, specgram, colorbar
 from scipy.io.wavfile import read
-from eaqhm.misc import normalize
+from services.eaqhm.misc import normalize
 from tkinter import Tk
 from tkinter.filedialog import askopenfilename
 
