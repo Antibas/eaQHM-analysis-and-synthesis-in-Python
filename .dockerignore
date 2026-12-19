@@ -1,0 +1,25 @@
+# Local environments and secrets
+venv/
+.venv/
+env/
+.env
+
+# VCS and tooling
+.git
+.gitignore
+.claude/
+.vscode/
+.idea/
+
+# Python caches
+**/__pycache__
+**/*.py[cod]
+
+# Docker files themselves
+Dockerfile
+docker-compose.yml
+.dockerignore
+
+# Runtime output
+files/
+*.log
