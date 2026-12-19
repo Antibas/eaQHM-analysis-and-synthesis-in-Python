@@ -9,6 +9,7 @@ from uvicorn import run
 from utils.constants import API_IP, API_PORT, VERSION_PREFIX, API_VERSION
 from utils.logger import LOGGER
 from utils.scheduler import SCHEDULER
+from services.eaqhm import service as eaqhm_service
 
 from routes.system import system_router
 
@@ -25,11 +26,13 @@ app = FastAPI(
     ],
     on_startup=[
         lambda: SCHEDULER.start(),
-        lambda: LOGGER.info("Scheduler started.")
+        lambda: LOGGER.info("Scheduler started."),
+        eaqhm_service.start,
     ],
     on_shutdown=[
         lambda: SCHEDULER.shutdown(),
-        lambda: LOGGER.info("Scheduler stopped.")
+        lambda: LOGGER.info("Scheduler stopped."),
+        eaqhm_service.shutdown,
     ],
     openapi_url=f"{VERSION_PREFIX}/openapi.json",
     docs_url=f'{VERSION_PREFIX}/help/docs',
