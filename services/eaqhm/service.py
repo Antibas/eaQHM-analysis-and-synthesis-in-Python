@@ -141,7 +141,8 @@ async def run_analysis(wav: bytes, params: eaQHMAnalysisAndSynthesisInput, on_pr
     Events, in order:
     {"stage": "queued", "position": n}, only when every worker is busy; n is the
     position at submission and is not updated as earlier jobs finish;
-    {"stage": "started"}, when a worker picks the job up;
+    {"stage": "started", "maxAdaptations": n}, when a worker picks the job up;
+    n is maxAdpt+1, the most adaptations that can run;
     then the events of eaQHMAnalysisAndSynthesisFromSignal ("pitch", "frames",
     "analysis", "interpolation", "adaptation", "done").
 

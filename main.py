@@ -12,6 +12,7 @@ from utils.scheduler import SCHEDULER
 from services.eaqhm import service as eaqhm_service
 
 from routes.system import system_router
+from routes.eaqhm import eaqhm_router
 
 app = FastAPI(
     title="eaQHM Analysis and Synthesis",
@@ -21,8 +22,13 @@ app = FastAPI(
         {
             "name": "System",
             "description": "Handles other system endpoints, such as healthchecks and cleanups.",
-        }
-        # TODO add tags
+        },
+        {
+            "name": "eaQHM",
+            "description": "Analyses and resynthesises speech with the extended adaptive Quasi-Harmonic Model. "
+                           f"The analysis runs over a websocket, which these docs cannot show: GET {VERSION_PREFIX}/help "
+                           "documents its protocol.",
+        },
     ],
     on_startup=[
         lambda: SCHEDULER.start(),
@@ -39,8 +45,8 @@ app = FastAPI(
     redoc_url=f'{VERSION_PREFIX}/help/redoc',
 )
 
-# TODO add routers
 app.include_router(system_router)
+app.include_router(eaqhm_router)
 
 if __name__ == "__main__":
     run("main:app", host=API_IP, port=API_PORT, reload=True)

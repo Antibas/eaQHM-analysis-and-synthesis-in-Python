@@ -43,11 +43,11 @@ def run_job(s, fs: int, params: dict, include_components: bool, queue, cancel) -
     include_components : bool
         Whether to return the per-frame components.
     queue : multiprocessing Manager Queue
-        Receives every progress event, starting with {"stage": "started"}.
+        Receives every progress event, starting with {"stage": "started", "maxAdaptations": maxAdpt+1}.
     cancel : multiprocessing Manager Event
         Stops the analysis with AnalysisCancelled when set.
     '''
-    queue.put({"stage": "started"})
+    queue.put({"stage": "started", "maxAdaptations": params.get("maxAdpt", 10) + 1})
 
     s_recon, SRER, DetComponents, endTime = eaQHMAnalysisAndSynthesisFromSignal(
         s, fs, **params, printPrompts=False, loadingScreen=False,

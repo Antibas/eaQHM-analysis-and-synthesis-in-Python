@@ -44,10 +44,9 @@ class _ProgressReporter:
     Sends progress events to a callback, at most once per percent of each loop,
     and raises AnalysisCancelled when the cancel event is set.
     '''
-    def __init__(self, progress, cancel, maxAdaptations: int):
+    def __init__(self, progress, cancel):
         self.progress = progress
         self.cancel = cancel
-        self.maxAdaptations = maxAdaptations
         self._lastKey = None
         self._lastPercent = -1
 
@@ -58,7 +57,7 @@ class _ProgressReporter:
     def send(self, stage: str, **fields):
         self.check()
         if self.progress is not None:
-            self.progress({"stage": stage, "maxAdaptations": self.maxAdaptations, **fields})
+            self.progress({"stage": stage, **fields})
 
     def step(self, stage: str, adaptation: int, current: int, total: int):
         self.check()
@@ -136,9 +135,9 @@ def eaQHMAnalysisAndSynthesisFromSignal(s, fs: int, gender: str or tuple = 'othe
     loadingScreen : bool, optional
         Determines if a tqdm loading screen will be displayed in the console. The default is True.
     progress : callable, optional
-        Called with a dict for each progress event. Every event has "stage" and
-        "maxAdaptations" (maxAdpt+1, the most adaptations that can run; fewer run when
-        SRER stops improving). The stages and their other keys are:
+        Called with a dict for each progress event. Every event has "stage".
+        At most maxAdpt+1 adaptations run; fewer run when SRER stops improving.
+        The stages and their other keys are:
         "pitch" and "frames": none, sent when pitch estimation and voiced/unvoiced
         classification finish.
         "analysis" and "interpolation": "adaptation", "current", "total", "percent",
@@ -176,7 +175,7 @@ def eaQHMAnalysisAndSynthesisFromSignal(s, fs: int, gender: str or tuple = 'othe
         raise ValueError('Only mono signals are supported, got an array of shape {}'.format(s.shape))
     s = toFloatSignal(s)
 
-    reporter = _ProgressReporter(progress, cancel, maxAdpt+1)
+    reporter = _ProgressReporter(progress, cancel)
 
     # Warnings are silenced only while the analysis runs. catch_warnings changes
     # process-wide state, so it is not thread-safe: run concurrent analyses in
