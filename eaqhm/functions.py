@@ -6,7 +6,7 @@ Created on Mon Feb  1 16:00:19 2021
 """
 from time import time, strftime, gmtime
 
-from structs import Deterministic, Frame
+from eaqhm.structs import Deterministic, Frame
 from numpy import arange, zeros, blackman, hamming, \
 argwhere, insert, flipud, asarray, append, multiply, \
 real, imag, pi, divide, log10, angle, diff, unwrap, sin, cos, \
@@ -18,7 +18,7 @@ from scipy.interpolate import interp1d
 from scipy.signal import lfilter
 from scipy.io.wavfile import read
 
-from misc import arrayByIndex, mytranspose, end, transpose1dArray, normalize, \
+from eaqhm.misc import arrayByIndex, mytranspose, end, transpose1dArray, normalize, \
 isContainer, isEmpty, ellipFilter, \
 medfilt, min_interp_size
 
@@ -28,7 +28,7 @@ from tqdm import tqdm
 
 from warnings import filterwarnings
 
-from SWIPE import swipep
+from eaqhm.SWIPE import swipep
 
 
 

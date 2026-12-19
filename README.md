@@ -10,8 +10,14 @@ This code is built upon a speech analysis and synthesis system from paper [[1]](
 
 ## Prerequisites & Requirements
 **Python 3.8.x** and up. It is also highly suggested to use [Spyder](https://www.spyder-ide.org/) environment as the whole code was tested in it. Before you run the code, make sure to install all requirements by executing:
-```Python
+```bash
 pip install -r requirements.txt
+```
+This installs [NumPy](https://numpy.org/), [SciPy](https://scipy.org/), [Matplotlib](https://matplotlib.org/) and [tqdm](https://tqdm.github.io/). NumPy must be older than 2.0, since the SWIPE pitch estimator uses functions that NumPy 2.0 removed.
+
+*main.py* also needs **tkinter** for its file dialog. It cannot be installed with pip: it ships with Python on Windows and macOS, while on Debian/Ubuntu you have to install it separately:
+```bash
+sudo apt install python3-tk
 ```
 
 ## Features
@@ -28,7 +34,7 @@ loadingScreen=True
 as a parameter, which will enable a [tqdm](https://tqdm.github.io/) loading bar in the console.
 * Prompts may be disabled for speed by setting 
 ```Python
-printPrompts=True
+printPrompts=False
 ```
 as a parameter.
 
@@ -45,14 +51,14 @@ What you have to do is:
 
 Here is an example of the output of the code running *SA19.wav*:
 
-![](img/SA19out.JPG)
+![](docs/img/SA19out.JPG)
 
 And here are the plots produced:
 
-![](img/freq.png)
-![](img/freq2.png)
-![](img/timeDom.png)
-![](img/timeDom2.png)
+![](docs/img/freq.png)
+![](docs/img/freq2.png)
+![](docs/img/timeDom.png)
+![](docs/img/timeDom2.png)
 
 ## Code citation
 If you wish to use this code, please cite it using the following:

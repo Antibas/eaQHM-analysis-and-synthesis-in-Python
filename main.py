@@ -5,12 +5,12 @@ Created on Sun Jan 31 17:16:16 2021
 @author: Panagiotis Antivasis
 """
 
-from functions import eaQHMAnalysisAndSynthesis
+from eaqhm.functions import eaQHMAnalysisAndSynthesis
 from numpy import arange, float32
 from scipy.io.wavfile import write
 from matplotlib.pyplot import plot, show, xlabel, ylabel, title, specgram, colorbar
 from scipy.io.wavfile import read
-from misc import normalize
+from eaqhm.misc import normalize
 from tkinter import Tk
 from tkinter.filedialog import askopenfilename
 
@@ -48,10 +48,9 @@ def main():
     filename = askopenfilename(
         parent=root,
         title="Write the name of the file to be processed", 
-        initialdir="/", 
         filetypes=("WAVFILES *.wav",))
     
-    if filename == "":
+    if not filename:
         raise ValueError("No File Selected")
         
     print("File Selected: " + filename)
