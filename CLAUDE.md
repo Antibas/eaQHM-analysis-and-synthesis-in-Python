@@ -38,5 +38,4 @@ There are no tests, linter, or build step.
 
 ## Notes
 
-- The `gender` docstring in `functions.py` lists the wrong range for `female`; the code uses 160–300 Hz (male 70–180, child 300–600, other 70–500).
 - README images live in `docs/img/`. The README's "Prerequisites & Requirements" section repeats the dependency notes above (NumPy <2, `python3-tk`); keep it in sync when `requirements.txt` changes.

@@ -13,6 +13,26 @@ from scipy.signal import ellip, filtfilt
 normalize = 32768
 min_interp_size = 4
 
+def toFloatSignal(s):
+    '''
+    Scales a signal read by scipy.io.wavfile.read to floats in [-1, 1),
+    according to its sample type.
+
+    ----INPUT PARAMETERS----
+    s: The signal, as numpy.ndarray of uint8, int16, int32 or float samples.
+
+    ----OUTPUT PARAMETERS----
+    The scaled signal as a float64 numpy.ndarray.
+    '''
+    s = asarray(s)
+    if s.dtype == uint8:
+        return (s.astype(float64) - 128)/128
+    if s.dtype.kind == 'i':
+        return s/float(2**(8*s.dtype.itemsize - 1))
+    if s.dtype.kind == 'f':
+        return s.astype(float64)
+    raise ValueError('Unsupported sample type: {}'.format(s.dtype))
+
 def transpose1dArray(x):
     '''
     Transposes a 1d array-like.

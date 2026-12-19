@@ -1,17 +1,18 @@
 # coding: utf-8
 """SWIPE' pitch extraction."""
 
-from pylab import norm, nan, size, fix, polyval, polyfit
+from numpy import nan, size, fix, polyval, polyfit
+from numpy.linalg import norm
 from numpy import arange, power, log2, log10, zeros, round_, multiply, divide, reshape, \
 newaxis, argwhere, vstack, hanning, transpose, maximum, sqrt, asarray, \
 empty, ones, kron, NAN, argmax, concatenate, cos, logical_and, pi, dot, inf
 
 from numpy.matlib import repmat
 from scipy.interpolate import interp1d
-from eaqhm.misc import transpose1dArray
-from matplotlib.pyplot import specgram
+from .misc import transpose1dArray
+from matplotlib.mlab import specgram
 
-def swipep(x, fs, speechFile, plim):
+def swipep(x, fs, plim):
     """Swipe pitch estimation method.
 
     It estimates the pitch of the vector signal X with sampling frequency Fs
@@ -63,7 +64,7 @@ def swipep(x, fs, speechFile, plim):
         # Compute spectrum
         w = hanning(ws[i])  # Hann window
         o = max(0, round(ws[i] - dn))  # Window overlap
-        [X, f, ti, im] = specgram(xk, NFFT=int(ws[i]), Fs=fs, window=w, noverlap=int(o), vmin=-180, vmax=-40)
+        X, f, ti = specgram(xk, NFFT=int(ws[i]), Fs=fs, window=w, noverlap=int(o))
         
         # Interpolate at equidistant ERBs steps
         f = asarray(f)

@@ -6,7 +6,7 @@ Created on Mon Feb  1 16:00:19 2021
 """
 from time import time, strftime, gmtime
 
-from eaqhm.structs import Deterministic, Frame
+from .structs import Deterministic, Frame
 from numpy import arange, zeros, blackman, hamming, \
 argwhere, insert, flipud, asarray, append, multiply, \
 real, imag, pi, divide, log10, angle, diff, unwrap, sin, cos, \
@@ -18,7 +18,7 @@ from scipy.interpolate import interp1d
 from scipy.signal import lfilter
 from scipy.io.wavfile import read
 
-from eaqhm.misc import arrayByIndex, mytranspose, end, transpose1dArray, normalize, \
+from .misc import arrayByIndex, mytranspose, end, transpose1dArray, toFloatSignal, \
 isContainer, isEmpty, ellipFilter, \
 medfilt, min_interp_size
 
@@ -26,29 +26,96 @@ from copy import deepcopy
 
 from tqdm import tqdm
 
-from warnings import filterwarnings
+from typing import Callable, Optional
 
-from eaqhm.SWIPE import swipep
+from warnings import catch_warnings, simplefilter
+
+from .SWIPE import swipep
 
 
+class AnalysisCancelled(Exception):
+    '''
+    Raised by eaQHMAnalysisAndSynthesisFromSignal when its cancel event is set.
+    '''
 
-def eaQHMAnalysisAndSynthesis(speechFile: str, gender: str or tuple = 'other', step: int = 15,
+
+class _ProgressReporter:
+    '''
+    Sends progress events to a callback, at most once per percent of each loop,
+    and raises AnalysisCancelled when the cancel event is set.
+    '''
+    def __init__(self, progress, cancel, maxAdaptations: int):
+        self.progress = progress
+        self.cancel = cancel
+        self.maxAdaptations = maxAdaptations
+        self._lastKey = None
+        self._lastPercent = -1
+
+    def check(self):
+        if self.cancel is not None and self.cancel.is_set():
+            raise AnalysisCancelled()
+
+    def send(self, stage: str, **fields):
+        self.check()
+        if self.progress is not None:
+            self.progress({"stage": stage, "maxAdaptations": self.maxAdaptations, **fields})
+
+    def step(self, stage: str, adaptation: int, current: int, total: int):
+        self.check()
+        if self.progress is None:
+            return
+        key = (stage, adaptation)
+        percent = (100*current)//total
+        if key != self._lastKey or percent != self._lastPercent:
+            self._lastKey = key
+            self._lastPercent = percent
+            self.send(stage, adaptation=adaptation, current=current, total=total, percent=percent)
+
+
+def eaQHMAnalysisAndSynthesis(speechFile, gender: str or tuple = 'other', step: int = 15,
                   maxAdpt: int = 10, pitchPeriods: int = 3, analysisWindow: int = 32, fullWaveform: bool = True,
-                  fc: int = 0, partials: int = 0, printPrompts: bool = True, loadingScreen: bool = True):
+                  fc: int = 0, partials: int = 0, printPrompts: bool = True, loadingScreen: bool = True,
+                  progress: Optional[Callable[[dict], None]] = None, cancel=None):
+    '''
+    Reads a mono .wav file and runs eaQHMAnalysisAndSynthesisFromSignal on it.
+
+    Parameters
+    ----------
+    speechFile : str or file-like
+        The location of the mono .wav file to be analysed, or an open binary
+        file-like object (e.g. io.BytesIO) containing it.
+
+    All other parameters and the return values are those of eaQHMAnalysisAndSynthesisFromSignal.
+    '''
+    fs, s = read(speechFile)
+    return eaQHMAnalysisAndSynthesisFromSignal(s, fs, gender=gender, step=step, maxAdpt=maxAdpt,
+                                               pitchPeriods=pitchPeriods, analysisWindow=analysisWindow,
+                                               fullWaveform=fullWaveform, fc=fc, partials=partials,
+                                               printPrompts=printPrompts, loadingScreen=loadingScreen,
+                                               progress=progress, cancel=cancel)
+
+
+def eaQHMAnalysisAndSynthesisFromSignal(s, fs: int, gender: str or tuple = 'other', step: int = 15,
+                  maxAdpt: int = 10, pitchPeriods: int = 3, analysisWindow: int = 32, fullWaveform: bool = True,
+                  fc: int = 0, partials: int = 0, printPrompts: bool = True, loadingScreen: bool = True,
+                  progress: Optional[Callable[[dict], None]] = None, cancel=None):
     '''
     Performs adaptive Quasi-Harmonic Analysis of Speech
-    using the extended adaptive Quasi-Harmonic Model and decomposes 
+    using the extended adaptive Quasi-Harmonic Model and decomposes
     speech into AM-FM components according to that model,
     while iteratively refining it.
 
     Parameters
     ----------
-    speechFile : str
-        The location of the mono .wav file to be analysed.
+    s : (length) array_like
+        The mono signal to be analysed, as returned by scipy.io.wavfile.read
+        (uint8, int16, int32 or float samples). A (length, 1) array is also accepted.
+    fs : int
+        The sampling frequency in Hz.
     gender : str or tuple, optional
         The gender of the speaker, defining the pitch limit of SWIPEP.
-        If str, 'male' limit is [70, 180], 'female' is [70, 180] and 'child' can also be used for [300, 600]. Any other string is [70, 500]. 
-        If tuple, gender[0] is the minimum and gender[1] the maximum pitch limit.
+        If str, 'male' limit is [70, 180], 'female' is [160, 300] and 'child' can also be used for [300, 600]. Any other string is [70, 500].
+        If tuple or list, gender[0] is the minimum and gender[1] the maximum pitch limit.
         The default is 'other'.
     step : int, optional
         The step size of the processing in samples. The default is 15.
@@ -68,6 +135,21 @@ def eaQHMAnalysisAndSynthesis(speechFile: str, gender: str or tuple = 'other', s
         Determines if prompts of this process will be printed. The default is True.
     loadingScreen : bool, optional
         Determines if a tqdm loading screen will be displayed in the console. The default is True.
+    progress : callable, optional
+        Called with a dict for each progress event. Every event has "stage" and
+        "maxAdaptations" (maxAdpt+1, the most adaptations that can run; fewer run when
+        SRER stops improving). The stages and their other keys are:
+        "pitch" and "frames": none, sent when pitch estimation and voiced/unvoiced
+        classification finish.
+        "analysis" and "interpolation": "adaptation", "current", "total", "percent",
+        sent at most once per percent of each loop.
+        "adaptation": "adaptation", "srer" (dB), "improved" (False means this adaptation
+        is discarded and the analysis stops), "time" (seconds).
+        "done": "srer" (the final, best SRER in dB), "adaptations" (the number kept), "time" (seconds).
+        All values are plain str, int, float or bool. The default is None.
+    cancel : threading.Event or multiprocessing.Event, optional
+        When set, the analysis stops at its next step and raises AnalysisCancelled.
+        The default is None.
 
     Returns
     -------
@@ -76,15 +158,43 @@ def eaQHMAnalysisAndSynthesis(speechFile: str, gender: str or tuple = 'other', s
     SRER : list
         An array containing all the adaptation numbers of the signal.
     DetComponents : (No_ti) array_like
-        The Deterministic components of the signal. An array containing elements of Deterministic-class type. 
+        The Deterministic components of the signal. An array containing elements of Deterministic-class type.
     endTime : float
         The total time the process takes in seconds.
+
+    Raises
+    ------
+    ValueError
+        If the signal is not mono or its sample type is not supported.
+    AnalysisCancelled
+        If cancel is set during the analysis.
     '''
-    filterwarnings("ignore")
+    s = asarray(s)
+    if s.ndim == 2 and s.shape[1] == 1:
+        s = s[:, 0]
+    if s.ndim != 1:
+        raise ValueError('Only mono signals are supported, got an array of shape {}'.format(s.shape))
+    s = toFloatSignal(s)
+
+    reporter = _ProgressReporter(progress, cancel, maxAdpt+1)
+
+    # Warnings are silenced only while the analysis runs. catch_warnings changes
+    # process-wide state, so it is not thread-safe: run concurrent analyses in
+    # separate processes.
+    with catch_warnings():
+        simplefilter("ignore")
+        return _eaQHMAnalysisAndSynthesis(s, fs, gender, step, maxAdpt, pitchPeriods, analysisWindow,
+                                          fullWaveform, fc, partials, printPrompts, loadingScreen, reporter)
+
+def _eaQHMAnalysisAndSynthesis(s, fs: int, gender, step: int, maxAdpt: int, pitchPeriods: int,
+                               analysisWindow: int, fullWaveform: bool, fc: int, partials: int,
+                               printPrompts: bool, loadingScreen: bool, reporter: _ProgressReporter):
+    '''
+    The body of eaQHMAnalysisAndSynthesisFromSignal, with s already a mono float signal.
+    '''
     startTime = time()
-    
-    fs, s = read(speechFile)
-    s = transpose1dArray(s/normalize)
+
+    s = transpose1dArray(s)
     length = len(s)
     
     if fc > 0:
@@ -92,7 +202,7 @@ def eaQHMAnalysisAndSynthesis(speechFile: str, gender: str or tuple = 'other', s
         
     s2 = deepcopy(s)
         
-    if isinstance(gender, tuple):
+    if isinstance(gender, (tuple, list)):
         f0min = gender[0]
         f0max = gender[1]
     elif gender == 'male':
@@ -108,7 +218,9 @@ def eaQHMAnalysisAndSynthesis(speechFile: str, gender: str or tuple = 'other', s
         f0min = 70
         f0max = 500
     
-    f0s = swipep(transpose(s2)[0], fs, speechFile, [f0min, f0max])
+    reporter.check()
+    f0s = swipep(transpose(s2)[0], fs, [f0min, f0max])
+    reporter.send("pitch")
 
     f0s = getLinear(f0s, arange(0, len(s2)-1, round(fs*5/1000))/fs)
        
@@ -123,6 +235,7 @@ def eaQHMAnalysisAndSynthesis(speechFile: str, gender: str or tuple = 'other', s
     analysisWindowSamples = analysisWindow*step
     
     frames, frame_step = voicedUnvoicedFrames(s, fs, gender)
+    reporter.send("frames")
 
     if not fullWaveform:
         sp_i = []
@@ -330,6 +443,7 @@ def eaQHMAnalysisAndSynthesis(speechFile: str, gender: str or tuple = 'other', s
             
             if loadingScreen:
                 analysisloop.update(1)
+            reporter.step("analysis", a, i+1, No_ti)
         
         if loadingScreen:
             analysisloop.close()
@@ -376,6 +490,7 @@ def eaQHMAnalysisAndSynthesis(speechFile: str, gender: str or tuple = 'other', s
                 
             if loadingScreen:
                 interploop.update(1)
+            reporter.step("interpolation", a, k+1, Kmax)
         
         if loadingScreen:
             interploop.close()
@@ -391,10 +506,14 @@ def eaQHMAnalysisAndSynthesis(speechFile: str, gender: str or tuple = 'other', s
             print('\nSRER: {} dB in Adaptation No: {}'.format(SRER[a], a))
             print('Adaptation Time: {}\n'.format(strftime("%H:%M:%S", gmtime(time() - adptStartTime))))
         
-        if a != 0:
-            if SRER[a] <= SRER[a-1]:
-                break
+        improved = a == 0 or SRER[a] > SRER[a-1]
+        reporter.send("adaptation", adaptation=a, srer=float(SRER[a]), improved=bool(improved),
+                      time=time() - adptStartTime)
+        
+        if not improved:
+            break
         s_recon = deepcopy(s_recon_tmp)
+        keptAdaptations = a+1
         
         a0_fin = a0_recon
         am_fin = am_recon
@@ -406,7 +525,7 @@ def eaQHMAnalysisAndSynthesis(speechFile: str, gender: str or tuple = 'other', s
             ti = d.ti
             am_nonzeros = argwhere(am_fin[ti])
             DetComponents[i].a0 = a0_fin[ti]
-            DetComponents[i].amplitudes = arrayByIndex(am_nonzeros, am_fin[ti, am_nonzeros])
+            DetComponents[i].ak = arrayByIndex(am_nonzeros, am_fin[ti, am_nonzeros])
             DetComponents[i].frange = arrayByIndex(am_nonzeros, fm_fin[ti, am_nonzeros])
             DetComponents[i].pk = arrayByIndex(am_nonzeros, pm_fin[ti, am_nonzeros])
             
@@ -414,6 +533,8 @@ def eaQHMAnalysisAndSynthesis(speechFile: str, gender: str or tuple = 'other', s
     if printPrompts:        
         print('Signal adapted to {} dB SRER'.format(round(max(SRER), 6)))
         print('Total Time: {}\n\n'.format(strftime("%H:%M:%S", gmtime(endTime))))
+    
+    reporter.send("done", srer=float(max(SRER)), adaptations=keptAdaptations, time=endTime)
     
     return s_recon, SRER, DetComponents, endTime
     

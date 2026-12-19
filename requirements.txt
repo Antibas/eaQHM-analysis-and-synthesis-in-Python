@@ -3,7 +3,7 @@ scipy
 matplotlib
 tqdm
 fastapi==0.115.11
-uvicorn==0.34.0
+uvicorn[standard]==0.34.0
 load-dotenv==0.1.0
 APScheduler==3.11.0
 sqlalchemy
